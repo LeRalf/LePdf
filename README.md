@@ -7,7 +7,7 @@ The basic idea (a thin wrapper around mPDF) is inspired by RockPdf by Bernhard B
 
 Repository: https://github.com/LeRalf/LePdf
 
-Status: version 0.3.0, early. Tested manually with PHP 8.5 on shared hosting; the automated tests run on PHP 8.3.
+Status: version 0.3.0, early. Tested manually on shared hosting with PHP 8.4. The automated tests run in GitHub Actions on PHP 7.4 to 8.5.
 
 ## Requirements
 
@@ -236,6 +236,16 @@ php tests/run.php
 ```
 
 Runs without ProcessWire (stand-ins in `tests/stubs.php`) and uses the bundled `lib/`. The automated tests do not cover a real ProcessWire installation; that part was tested by hand (output, header/footer, templates, settings page).
+
+GitHub Actions (`.github/workflows/tests.yml`) runs a syntax check and these tests on PHP 7.4, 8.0, 8.1, 8.2, 8.3, 8.4 and 8.5 for every push to `main` and every pull request.
+
+To check `open()`, `stampImage()` and `stampHtml()` with a PDF from your own project, run this inside a ProcessWire installation with LePdf installed:
+
+```
+php tests/try-stamp.php <processwire-root> <input.pdf> [output.pdf]
+```
+
+It reads the PDF, puts a test signature and a test stamp on the last page and writes the result next to it. The input file is not changed.
 
 ## License
 
