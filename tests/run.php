@@ -75,6 +75,33 @@ $p->write('<p>x</p>');
 ob_start(); $p->download('a.pdf'); ob_end_clean();
 check('download(): attachment', strpos(implode("\n", $p->sentHeaders), 'attachment;') !== false);
 
+echo "Cache headers\n";
+$p = new TestPdf();
+$p->write('<p>x</p>');
+ob_start(); $p->show('a.pdf'); ob_end_clean();
+$h = implode("\n", $p->sentHeaders);
+check('default: Cache-Control private, max-age=0, must-revalidate', strpos($h, 'Cache-Control: private, max-age=0, must-revalidate') !== false, $h);
+check('default: no Pragma, no Expires, no no-store', strpos($h, 'Pragma:') === false && strpos($h, 'Expires:') === false && strpos($h, 'no-store') === false, $h);
+foreach(['show' => 'inline;', 'download' => 'attachment;'] as $method => $disp) {
+	$p = new TestPdf();
+	$p->write('<p>x</p>');
+	check("noStore() is chainable ($method)", $p->noStore() === $p);
+	ob_start(); $p->$method('a.pdf'); ob_end_clean();
+	$h = implode("\n", $p->sentHeaders);
+	check("noStore(): $method sends no-store", strpos($h, 'Cache-Control: private, no-store, max-age=0') !== false, $h);
+	check("noStore(): $method sends Pragma and Expires", strpos($h, 'Pragma: no-cache') !== false && strpos($h, 'Expires: 0') !== false, $h);
+	check("noStore(): $method drops must-revalidate", strpos($h, 'must-revalidate') === false, $h);
+	check("noStore(): $method keeps disposition", strpos($h, 'Content-Disposition: ' . $disp) !== false, $h);
+	check("noStore(): $method keeps nosniff and length", strpos($h, 'X-Content-Type-Options: nosniff') !== false && strpos($h, 'Content-Length: ') !== false, $h);
+	check("noStore(): exactly one Cache-Control ($method)", substr_count($h, 'Cache-Control:') === 1, $h);
+}
+$p = new TestPdf();
+$p->write('<p>x</p>');
+$p->noStore()->noStore(false);
+ob_start(); $p->show('a.pdf'); ob_end_clean();
+$h = implode("\n", $p->sentHeaders);
+check('noStore(false) restores the default', strpos($h, 'must-revalidate') !== false && strpos($h, 'no-store') === false, $h);
+
 echo "File name\n";
 $p = new TestPdf();
 check('path is stripped', $p->cleanFilename('../../etc/passwd') === '_.._etc_passwd.pdf', $p->cleanFilename('../../etc/passwd'));

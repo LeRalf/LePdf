@@ -15,7 +15,7 @@
  *
  * @author Ralf Leichtle
  * @copyright 2026 Ralf Leichtle
- * @version 0.2.0 (2026-11-09)
+ * @version 0.3.0 (2026-12-03)
  * @license MIT (this module); bundled libraries have their own licenses
  *
  * Compatible with PHP >= 7.4 (deliberately no PHP 8 only syntax).
@@ -25,7 +25,7 @@ class LePdf extends WireData implements Module, ConfigurableModule {
 	public static function getModuleInfo() {
 		return [
 			'title' => 'LePdf',
-			'version' => '0.2.0',
+			'version' => '0.3.0',
 			'summary' => 'Lean mPDF helper: create PDFs from HTML and show, download or save them.',
 			'author' => 'Ralf Leichtle',
 			'href' => 'https://github.com/LeRalf/LePdf',
@@ -44,6 +44,9 @@ class LePdf extends WireData implements Module, ConfigurableModule {
 
 	/** @var string|null cached PDF data */
 	protected $bytes;
+
+	/** @var bool send "no-store" cache headers with show() and download() (see noStore()) */
+	protected $noStore = false;
 
 	/** @var array options for the mPDF constructor (see settings()) */
 	protected $options = [];
@@ -379,6 +382,22 @@ class LePdf extends WireData implements Module, ConfigurableModule {
 	/* ########## Output ########## */
 
 	/**
+	 * Tell browsers, apps and proxies not to keep the PDF (for show() and download()).
+	 *
+	 * Sends "Cache-Control: private, no-store, max-age=0", "Pragma: no-cache" and "Expires: 0"
+	 * instead of the default "Cache-Control: private, max-age=0, must-revalidate".
+	 * Use it when the same address can deliver a different PDF later, for example a list
+	 * that changes during the day. Pass false to return to the default.
+	 *
+	 * @param bool $on
+	 * @return $this
+	 */
+	public function noStore($on = true) {
+		$this->noStore = (bool) $on;
+		return $this;
+	}
+
+	/**
 	 * PDF data as a string.
 	 *
 	 * @return string
@@ -452,13 +471,20 @@ class LePdf extends WireData implements Module, ConfigurableModule {
 	protected function buildHeaders($filename, $disposition, $length) {
 		$filename = $this->cleanFilename($filename);
 		$ascii = preg_replace('/[^A-Za-z0-9._-]+/', '_', $filename);
-		return [
+		$headers = [
 			'Content-Type: application/pdf',
 			'Content-Length: ' . (int) $length,
 			'Content-Disposition: ' . $disposition . '; filename="' . $ascii . '"; filename*=UTF-8\'\'' . rawurlencode($filename),
-			'Cache-Control: private, max-age=0, must-revalidate',
-			'X-Content-Type-Options: nosniff',
 		];
+		if($this->noStore) {
+			$headers[] = 'Cache-Control: private, no-store, max-age=0';
+			$headers[] = 'Pragma: no-cache';
+			$headers[] = 'Expires: 0';
+		} else {
+			$headers[] = 'Cache-Control: private, max-age=0, must-revalidate';
+		}
+		$headers[] = 'X-Content-Type-Options: nosniff';
+		return $headers;
 	}
 
 	/**

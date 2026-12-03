@@ -7,7 +7,7 @@ The basic idea (a thin wrapper around mPDF) is inspired by RockPdf by Bernhard B
 
 Repository: https://github.com/LeRalf/LePdf
 
-Status: version 0.2.0, early. Tested manually with PHP 8.5 on shared hosting; the automated tests run on PHP 8.3.
+Status: version 0.3.0, early. Tested manually with PHP 8.5 on shared hosting; the automated tests run on PHP 8.3.
 
 ## Requirements
 
@@ -48,6 +48,7 @@ $pdf->show('hello.pdf');                // show in the browser and end the scrip
 | `renderTemplate($file, $vars)` | Render a PHP template to an HTML string; path relative to `site/templates/` |
 | `show($filename)` | Show in the browser, ends the script |
 | `download($filename)` | Send as a download, ends the script |
+| `noStore()` | Send "no-store" cache headers with `show()` and `download()` (see "Caching"), before sending |
 | `save($path)` | Write to a file, returns the absolute path |
 | `output()` | PDF data as a string |
 | `open($file)` | Use an existing PDF as the base instead of HTML, before any content (see "Put a signature on a saved PDF") |
@@ -130,6 +131,18 @@ $pdf->open("lists/{$person->id}.pdf")            // a PDF saved earlier, for exa
 - Check that the user may sign before you stamp, and never build file paths from user input.
 - The result contains a picture of the signature. It is not a digital signature in the legal sense (no certificate, no protection against changes).
 - Limit: the bundled importer (FPDI, free version) cannot read every PDF. PDFs created with LePdf work; PDFs with compressed cross-reference streams (created by some other programs) make `output()`, `save()` and `show()` throw an exception.
+
+## Caching
+
+By default `show()` and `download()` send `Cache-Control: private, max-age=0, must-revalidate`. That is enough for most PDFs. If the same address and file name can deliver a different PDF later (for example a list that changes during the day), a browser, a PDF viewer or an app may still show an older copy. Call `noStore()` before sending to forbid keeping the PDF:
+
+```php
+$pdf->noStore()->show('list.pdf');
+```
+
+This sends `Cache-Control: private, no-store, max-age=0`, `Pragma: no-cache` and `Expires: 0`, for `show()` (inline) and `download()` (attachment) alike. `noStore(false)` returns to the default. The header cannot be changed with `header()` before the call, because LePdf sends its headers itself at the end. If you need full control, `output()` returns the PDF data and you can send it yourself.
+
+If an app still shows an old file, a changing address (for example a time stamp as a parameter) and a changing file name help in addition, because some apps reuse files by name.
 
 ## Saved files
 
